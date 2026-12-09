@@ -88,6 +88,24 @@ export function errorHandler(
     return;
   }
 
+  // Body JSON rusak dari express.json()
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    "type" in err &&
+    (err as { type?: unknown }).type === "entity.parse.failed"
+  ) {
+    sendProblem(
+      req,
+      res,
+      400,
+      "validation-error",
+      "Validation Error",
+      "Body permintaan bukan JSON yang valid."
+    );
+    return;
+  }
+
   logger.error("Unhandled error in notification-service", correlationId, {
     error: err instanceof Error ? err.message : String(err),
   });
@@ -96,7 +114,7 @@ export function errorHandler(
     req,
     res,
     500,
-    "internal-server-error",
+    "internal-error",
     "Internal Server Error",
     "Terjadi kesalahan internal pada notification-service."
   );

@@ -417,13 +417,61 @@ paths:
         - url: http://localhost:8003
       parameters:
         - $ref: "#/components/parameters/CorrelationIdHeader"
+        - name: user_id
+          in: query
+          required: false
+          description: Filter opsional berdasarkan ID pengguna (`sub`).
+          schema:
+            type: string
       responses:
         "200":
           description: Daftar notifikasi
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/NotificationListResponse"
+
+  /notifications/{id}:
+    get:
+      tags:
+        - Notifications
+      summary: Mengambil detail 1 notifikasi
+      description: Dijalankan pada Service C (`notification-service`, port `8003`).
+      servers:
+        - url: http://localhost:8003
+      parameters:
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Detail notifikasi
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+        "400":
+          description: Parameter id bukan integer positif
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Notifikasi tidak ditemukan
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
 
 components:
   securitySchemes:
@@ -719,26 +767,54 @@ components:
         - id
         - order_id
         - user_id
+        - menu_id
+        - menu_name
+        - quantity
+        - total_price
+        - order_status
+        - degraded
         - message
         - correlation_id
-        - created_at
+        - event_created_at
+        - received_at
       properties:
         id:
           type: integer
           example: 1
         order_id:
           type: integer
-          example: 1
+          example: 101
         user_id:
           type: string
           example: user1
+        menu_id:
+          type: integer
+          example: 1
+        menu_name:
+          type: string
+          example: Nasi Goreng Kampus
+        quantity:
+          type: integer
+          example: 2
+        total_price:
+          type: integer
+          example: 30000
+        order_status:
+          type: string
+          example: CREATED
+        degraded:
+          type: boolean
+          example: false
         message:
           type: string
-          example: Pesanan #1 untuk Nasi Goreng Kampus (x2) diterima.
+          example: Pesanan #101 (2x Nasi Goreng Kampus, total Rp30000) berhasil dibuat.
         correlation_id:
           type: string
           example: demo-corr-001
-        created_at:
+        event_created_at:
+          type: string
+          format: date-time
+        received_at:
           type: string
           format: date-time
 
@@ -773,6 +849,10 @@ components:
         database:
           type: string
           example: up
+        broker_connected:
+          type: boolean
+          description: Khusus pada notification-service
+          example: true
         timestamp:
           type: string
           format: date-time

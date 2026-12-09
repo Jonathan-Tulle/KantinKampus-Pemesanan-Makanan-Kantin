@@ -10,7 +10,7 @@ Aplikasi pemesanan makanan kantin berbasis arsitektur **microservices** (Tema St
 | :--- | :--- | :--- | :--- | :--- |
 | **Anggota 1** | `Jonathan Christian .M.P. Tulle` | `240211060042` | `@Jonathan-Tulle` | Backend & Integrasi (`order-service`, Ketahanan, `quickstart.md`, `CHANGELOG.md`) |
 | **Anggota 2** | `Friederik Ferdinand` | `240211060035` | `@kobayashikaitoo` | Koordinator & Arsitek + Keamanan (`menu-service`, JWT/RBAC, RFC 9457, OpenAPI, ADR) |
-| **Anggota 3** | `[Muhammad Taufik Akbar]` | `[240211060048]` | `@blackaceraining` | DevOps & Observabilitas (`notification-service`, Compose, CI, Jaeger, `evaluasi.md`) |
+| **Anggota 3** | `Muhammad Taufik Akbar` | `240211060048` | `@blackaceraining` | DevOps & Observabilitas (`notification-service`, Compose, CI, Jaeger, `evaluasi.md`) |
 
 ---
 
@@ -89,6 +89,7 @@ Untuk skenario pengujian lengkap (order normal, uji `401`/`403` RFC 9457, dan si
 | :--- | :--- | :--- |
 | Spesifikasi Teknis (PRD) | [docs/PRD.md](docs/PRD.md) | Acuan arsitektur, kontrak endpoint, ketahanan, dan observability |
 | Panduan Quickstart | [docs/quickstart.md](docs/quickstart.md) | Panduan langkah demi langkah demo alur utama, keamanan, dan ketahanan |
+| Laporan Uji Quickstart | [docs/laporan-uji-quickstart.md](docs/laporan-uji-quickstart.md) | Bukti hasil uji clean-clone Docker Compose & end-to-end oleh Anggota 2 |
 | Kontrak REST API | [docs/api/openapi.yaml](docs/api/openapi.yaml) | Spesifikasi OpenAPI 3.0.3 untuk seluruh endpoint REST |
 | Kontrak Event Asinkron | [docs/api/asyncapi.yaml](docs/api/asyncapi.yaml) | Spesifikasi AsyncAPI 3.x untuk event `order.created` |
 | Katalog Error RFC 9457 | [docs/errors.md](docs/errors.md) | Daftar kode error `application/problem+json` dan contoh respons |

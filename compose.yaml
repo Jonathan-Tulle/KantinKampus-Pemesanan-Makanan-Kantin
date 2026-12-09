@@ -13,19 +13,13 @@ services:
       start_period: 10s
 
   jaeger:
-    image: jaegertracing/all-in-one:1.62
+    image: jaegertracing/all-in-one:1.62.0
     container_name: kantinkampus-jaeger
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
     ports:
       - "16686:16686"
       - "4318:4318"
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:16686"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
 
   menu-service:
     build:

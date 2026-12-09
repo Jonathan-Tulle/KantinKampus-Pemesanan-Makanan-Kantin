@@ -125,6 +125,11 @@ export class NotificationRepository {
     return row ? mapRow(row) : undefined;
   }
 
+  public ping(): boolean {
+    const row = this.db.prepare("SELECT 1 AS ok").get() as { ok: number } | undefined;
+    return row?.ok === 1;
+  }
+
   public close(): void {
     this.db.close();
   }
