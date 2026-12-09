@@ -39,4 +39,4 @@ Pengujian dijalankan pada **Node.js v22.22.0** di branch `feat/auth-menu-rfc9457
 ## 3. Verifikasi Quickstart & Clean Clone (Checklist #12)
 
 - **Pengujian lokal `menu-service`:** Lulus oleh Anggota 2 (`npm install`, `npm run build`, `npm run lint`, `npm test`).
-- **Pengujian `docs/quickstart.md` dengan `docker compose up` dari folder clone bersih:** Menunggu penggabungan `compose.yaml` dan `notification-service` dari Anggota 3 ke `main`.
+- **Pengujian `docs/quickstart.md` dengan `docker compose up` dari folder clone bersih:** **Lulus** oleh Anggota 2 (Docker `29.10.1`, Compose `v5.8.1`), mencakup seluruh 5 container sehat, login `user1`/`admin1`, alur `B -> A -> C`, penolakan `401`/`403` RFC 9457, fallback `202` + pemulihan `CLOSED`, serta trace & `correlation_id` lintas service. Laporan lengkap tersedia di [laporan-uji-quickstart.md](./laporan-uji-quickstart.md).
