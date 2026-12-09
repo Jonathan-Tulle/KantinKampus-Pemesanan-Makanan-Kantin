@@ -28,6 +28,7 @@ describe("notification-service", () => {
     expect(res.body).toMatchObject({
       status: "ok",
       service: "notification-service",
+      database: "up",
       broker_connected: true,
     });
     expect(res.headers["x-correlation-id"]).toBeTruthy();
@@ -60,7 +61,7 @@ describe("notification-service", () => {
 
     expect(listRes.status).toBe(200);
     expect(listRes.headers["x-correlation-id"]).toBe("corr-req-202");
-    expect(listRes.body.count).toBe(1);
+    expect(listRes.body.total).toBe(1);
     expect(listRes.body.data[0]).toMatchObject({
       order_id: 101,
       user_id: "user1",
@@ -83,7 +84,7 @@ describe("notification-service", () => {
     expect(missingRes.status).toBe(404);
     expect(missingRes.headers["content-type"]).toContain("application/problem+json");
     expect(missingRes.body).toMatchObject({
-      type: "https://kantinkampus.local/errors/notification-not-found",
+      type: "https://kantinkampus.local/errors/not-found",
       title: "Not Found",
       status: 404,
       correlation_id: "corr-404",

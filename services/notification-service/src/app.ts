@@ -35,6 +35,7 @@ export function createApp(deps: AppDependencies): Express {
     res.status(200).json({
       status: "ok",
       service: "notification-service",
+      database: "up",
       broker_connected: brokerConnected,
       timestamp: new Date().toISOString(),
     });
@@ -45,7 +46,7 @@ export function createApp(deps: AppDependencies): Express {
     const notifications = deps.repository.list(userId || undefined);
     res.status(200).json({
       data: notifications,
-      count: notifications.length,
+      total: notifications.length,
     });
   });
 
@@ -55,7 +56,7 @@ export function createApp(deps: AppDependencies): Express {
     if (!Number.isFinite(id) || id <= 0) {
       throw new ProblemError(
         400,
-        "invalid-notification-id",
+        "validation-error",
         "Bad Request",
         "Parameter id notifikasi harus berupa bilangan bulat positif."
       );
@@ -65,7 +66,7 @@ export function createApp(deps: AppDependencies): Express {
     if (!notification) {
       throw new ProblemError(
         404,
-        "notification-not-found",
+        "not-found",
         "Not Found",
         `Notifikasi dengan id ${id} tidak ditemukan.`
       );
