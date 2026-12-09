@@ -1,0 +1,65 @@
+# Environment & Secrets (wajib dikecualikan agar tidak bocor ke repo publik)
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.cer
+secrets/
+**/secrets/
+*.secret
+*.secrets
+*credentials*.json
+*service-account*.json
+.npmrc
+**/.npmrc
+
+# Database & Data Lokal
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+data/
+**/data/
+
+# Dependencies, Build Artifacts & Coverage
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+build/
+**/build/
+coverage/
+**/coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# Logs, Cache & Temporary Files
+*.log
+logs/
+**/logs/
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+.cache/
+.eslintcache
+
+# OS, IDE & Dokumen Soal Lokal
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.iml
+*.docx
+PANDUAN-DISKUSI-KELOMPOK.md
