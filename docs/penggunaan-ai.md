@@ -32,6 +32,10 @@ Dokumen ini disusun untuk memenuhi ketentuan **Bagian 7 (Penggunaan AI)** dan **
 
 ## Anggota 3 — DevOps & Observabilitas (`services/notification-service`, Compose, CI, Evaluasi)
 
-- **Alat yang dipakai:** `[Diisi oleh Anggota 3]`
-- **Bagian yang dibantu:** `[Diisi oleh Anggota 3]`
-- **Modifikasi dan verifikasi mandiri:** `[Diisi oleh Anggota 3]`
+- **Alat yang dipakai:** Antigravity AI coding assistant.
+- **Bagian yang dibantu:**
+  - Penyusunan `services/notification-service/` (`src/app.ts`, `src/config.ts`, `src/db/notificationRepository.ts`, `src/messaging/eventConsumer.ts`, `src/errors/problemDetails.ts`, `src/observability/`, dan `tests/notifications.test.ts`).
+  - Penyusunan `Dockerfile` untuk ketiga service, `compose.yaml`, `.github/workflows/ci.yml`, `docs/api/asyncapi.yaml`, `docs/evaluasi.md`, dan `docs/bukti/sample-json-logs.jsonl`.
+- **Modifikasi dan verifikasi mandiri:**
+  - Menyesuaikan fallback password seed di `compose.yaml` (`pass123` & `admin123`), field respons `GET /health` (`database: "up"`), `GET /notifications` (`total`), serta kode error RFC 9457 (`validation-error`, `not-found`) agar selaras dengan `openapi.yaml` dan `errors.md`.
+  - Menjalankan `npm run lint`, `npm run build`, dan `npm test` di `services/notification-service` (3/3 test lulus).
