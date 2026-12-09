@@ -8,7 +8,7 @@ Aplikasi pemesanan makanan kantin berbasis arsitektur **microservices** (Tema St
 
 | Posisi | Nama Lengkap | NIM | Akun GitHub | Peran Resmi |
 | :--- | :--- | :--- | :--- | :--- |
-| **Anggota 1** | `Jonathan Christian Marsel Palani Tulle` | `24021106042` | `@Jonathan-Tulle` | Backend & Integrasi (`order-service`, Ketahanan, `quickstart.md`, `CHANGELOG.md`) |
+| **Anggota 1** | `Jonathan Christian .M.P. Tulle` | `240211060042` | `@Jonathan-Tulle` | Backend & Integrasi (`order-service`, Ketahanan, `quickstart.md`, `CHANGELOG.md`) |
 | **Anggota 2** | `Friederik Ferdinand` | `240211060035` | `@kobayashikaitoo` | Koordinator & Arsitek + Keamanan (`menu-service`, JWT/RBAC, RFC 9457, OpenAPI, ADR) |
 | **Anggota 3** | `[Muhammad Taufik Akbar]` | `[240211060048]` | `@blackaceraining` | DevOps & Observabilitas (`notification-service`, Compose, CI, Jaeger, `evaluasi.md`) |
 
