@@ -1,0 +1,4 @@
+{"timestamp":"2026-12-09T09:10:00.120Z","level":"info","service":"order-service","correlation_id":"corr-demo-001","trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","message":"Calling menu-service","menu_id":1}
+{"timestamp":"2026-12-09T09:10:00.145Z","level":"info","service":"menu-service","correlation_id":"corr-demo-001","trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","message":"HTTP request completed","method":"GET","path":"/menus/1","status":200}
+{"timestamp":"2026-12-09T09:10:00.165Z","level":"info","service":"order-service","correlation_id":"corr-demo-001","trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","message":"Published order.created event","order_id":101,"queue":"order.created"}
+{"timestamp":"2026-12-09T09:10:00.180Z","level":"info","service":"notification-service","correlation_id":"corr-demo-001","trace_id":"none","message":"Consumed order.created event and stored notification","notification_id":1,"order_id":101,"user_id":"user1","queue":"order.created"}

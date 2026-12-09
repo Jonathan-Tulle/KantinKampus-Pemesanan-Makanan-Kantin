@@ -1,0 +1,110 @@
+asyncapi: 3.0.0
+info:
+  title: KantinKampus Event API
+  version: 1.0.0
+  description: >
+    Kontrak komunikasi asinkron berbasis event menggunakan RabbitMQ antara
+    order-service (Service B - Publisher) dan notification-service (Service C - Consumer).
+
+servers:
+  rabbitmqLocal:
+    host: rabbitmq:5672
+    protocol: amqp
+    description: Broker RabbitMQ internal pada jaringan Docker Compose.
+
+channels:
+  orderCreated:
+    address: order.created
+    description: Queue durable untuk event pembuatan pesanan baru dari order-service.
+    messages:
+      OrderCreatedEvent:
+        $ref: '#/components/messages/OrderCreatedEvent'
+
+operations:
+  publishOrderCreated:
+    action: send
+    channel:
+      $ref: '#/components/channels/orderCreated'
+    summary: Diterbitkan oleh order-service setelah pesanan berhasil disimpan.
+    messages:
+      - $ref: '#/components/messages/OrderCreatedEvent'
+
+  consumeOrderCreated:
+    action: receive
+    channel:
+      $ref: '#/components/channels/orderCreated'
+    summary: Dikonsumsi oleh notification-service untuk menyimpan riwayat notifikasi.
+    messages:
+      - $ref: '#/components/messages/OrderCreatedEvent'
+
+components:
+  messages:
+    OrderCreatedEvent:
+      name: OrderCreatedEvent
+      title: Event Pesanan Dibuat (order.created)
+      contentType: application/json
+      headers:
+        type: object
+        properties:
+          x-correlation-id:
+            type: string
+            description: Correlation ID untuk pelacakan lintas service.
+          x-event-name:
+            type: string
+            const: order.created
+      payload:
+        $ref: '#/components/schemas/OrderCreatedPayload'
+
+  schemas:
+    OrderCreatedPayload:
+      type: object
+      required:
+        - order_id
+        - user_id
+        - menu_id
+        - menu_name
+        - quantity
+        - total_price
+        - status
+        - correlation_id
+        - created_at
+      properties:
+        order_id:
+          type: integer
+          example: 101
+        user_id:
+          type: string
+          example: user1
+        menu_id:
+          type: integer
+          example: 1
+        menu_name:
+          type: string
+          example: Nasi Goreng Kampus
+        quantity:
+          type: integer
+          example: 2
+        total_price:
+          type: integer
+          example: 30000
+        status:
+          type: string
+          enum:
+            - PENDING_VERIFICATION
+            - CREATED
+            - PREPARING
+            - READY
+            - COMPLETED
+            - CANCELLED
+          example: CREATED
+        degraded:
+          type: boolean
+          default: false
+          example: false
+        correlation_id:
+          type: string
+          example: corr-abc-123
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-12-09T08:00:00Z"
