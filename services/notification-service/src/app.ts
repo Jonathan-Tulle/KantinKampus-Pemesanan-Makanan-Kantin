@@ -31,11 +31,12 @@ export function createApp(deps: AppDependencies): Express {
   });
 
   app.get("/health", (_req: Request, res: Response) => {
+    const dbOk = deps.repository.ping();
     const brokerConnected = deps.isBrokerConnected ? deps.isBrokerConnected() : true;
     res.status(200).json({
-      status: "ok",
+      status: dbOk ? "ok" : "degraded",
       service: "notification-service",
-      database: "up",
+      database: dbOk ? "up" : "down",
       broker_connected: brokerConnected,
       timestamp: new Date().toISOString(),
     });
@@ -52,12 +53,12 @@ export function createApp(deps: AppDependencies): Express {
 
   app.get("/notifications/:id", (req: Request, res: Response) => {
     const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    const id = Number.parseInt(rawId, 10);
-    if (!Number.isFinite(id) || id <= 0) {
+    const id = typeof rawId === "string" && /^\d+$/.test(rawId) ? Number.parseInt(rawId, 10) : 0;
+    if (!Number.isInteger(id) || id <= 0) {
       throw new ProblemError(
         400,
         "validation-error",
-        "Bad Request",
+        "Validation Error",
         "Parameter id notifikasi harus berupa bilangan bulat positif."
       );
     }

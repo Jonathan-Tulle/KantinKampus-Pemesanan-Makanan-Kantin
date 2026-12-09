@@ -95,4 +95,21 @@ describe("notification-service", () => {
     expect(unknownRes.headers["content-type"]).toContain("application/problem+json");
     expect(unknownRes.body.type).toBe("https://kantinkampus.local/errors/not-found");
   });
+
+  it("rejects non-numeric notification id with 400 validation-error RFC 9457", async () => {
+    const app = createApp({ repository });
+
+    const invalidRes = await request(app)
+      .get("/notifications/12abc")
+      .set("X-Correlation-ID", "corr-400");
+
+    expect(invalidRes.status).toBe(400);
+    expect(invalidRes.headers["content-type"]).toContain("application/problem+json");
+    expect(invalidRes.body).toMatchObject({
+      type: "https://kantinkampus.local/errors/validation-error",
+      title: "Validation Error",
+      status: 400,
+      correlation_id: "corr-400",
+    });
+  });
 });
