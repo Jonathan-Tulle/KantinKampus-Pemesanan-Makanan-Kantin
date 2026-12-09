@@ -6,9 +6,14 @@ Dokumen ini disusun untuk memenuhi ketentuan **Bagian 7 (Penggunaan AI)** dan **
 
 ## Anggota 1 — Backend & Integrasi (`services/order-service`)
 
-- **Alat yang dipakai:** `[Diisi oleh Anggota 1]`
-- **Bagian yang dibantu:** `[Diisi oleh Anggota 1]`
-- **Modifikasi dan verifikasi mandiri:** `[Diisi oleh Anggota 1]`
+- **Alat yang dipakai:** Google Gemini melalui Antigravity IDE.
+- **Bagian yang dibantu:**
+  - Pembuatan kode awal `services/order-service` mencakup 4 endpoint `/orders`, akses SQLite (`node:sqlite`), pola ketahanan (`timeout`, `retry`, `circuit breaker`), publisher RabbitMQ, tracing OpenTelemetry, serta test otomatis dengan Vitest dan Supertest.
+  - Perumusan draf dokumentasi teknis awal (`docs/PRD.md`, `docs/quickstart.md`, `docs/bukti-reliability.md`, dan `CHANGELOG.md`).
+- **Modifikasi dan verifikasi mandiri:**
+  - Menyederhanakan logika fallback di `menuClient.ts` dan `routes/orders.ts` agar cukup memakai satu jalur fallback (`202 Accepted`, status `PENDING_VERIFICATION`) supaya kode lebih ringkas, sekaligus memastikan error `404` dari `menu-service` tidak memicu retry atau circuit breaker.
+  - Memastikan tracing OpenTelemetry menyala paling awal lewat `bootstrapTracing.ts` dan header pelacakan (`X-Correlation-ID` serta header trace) ikut terkirim saat `order-service` memanggil `menu-service`.
+  - Menyiapkan `.gitignore` dan memeriksa seluruh file agar tidak ada secret atau file lokal yang ikut ter-push ke repository GitHub, lalu memverifikasi `npm run build`, `npm run lint`, dan seluruh 9 test otomatis (`npm test`) berjalan lulus sebelum mengunggah kode ke repository GitHub.
 
 ---
 
