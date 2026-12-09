@@ -1,0 +1,131 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: kantinkampus-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62
+    container_name: kantinkampus-jaeger
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+      - "4318:4318"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:16686"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  menu-service:
+    build:
+      context: ./services/menu-service
+    container_name: kantinkampus-menu-service
+    ports:
+      - "${MENU_SERVICE_PORT:-8001}:8001"
+    environment:
+      PORT: 8001
+      DB_PATH: /app/data/menu.db
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+      JWT_EXPIRES_IN_SECONDS: ${JWT_EXPIRES_IN_SECONDS:-3600}
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-true}
+      SEED_USER_USERNAME: ${SEED_USER_USERNAME:-user1}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-dev-user-pass}
+      SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin1}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-dev-admin-pass}
+      OTEL_ENABLED: ${OTEL_ENABLED:-true}
+      OTEL_SERVICE_NAME: menu-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318/v1/traces}
+    volumes:
+      - menu_data:/app/data
+    depends_on:
+      jaeger:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  order-service:
+    build:
+      context: ./services/order-service
+    container_name: kantinkampus-order-service
+    ports:
+      - "${ORDER_SERVICE_PORT:-8002}:8002"
+    environment:
+      PORT: 8002
+      DB_PATH: /app/data/orders.db
+      MENU_SERVICE_URL: ${MENU_SERVICE_URL:-http://menu-service:8001}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+      AMQP_URL: ${AMQP_URL:-amqp://rabbitmq:5672}
+      ORDER_CREATED_QUEUE: ${ORDER_CREATED_QUEUE:-order.created}
+      MENU_CLIENT_TIMEOUT_MS: ${MENU_CLIENT_TIMEOUT_MS:-1500}
+      MENU_CLIENT_MAX_RETRIES: ${MENU_CLIENT_MAX_RETRIES:-2}
+      MENU_CLIENT_RETRY_DELAY_MS: ${MENU_CLIENT_RETRY_DELAY_MS:-200}
+      CB_FAILURE_THRESHOLD: ${CB_FAILURE_THRESHOLD:-2}
+      CB_RESET_TIMEOUT_MS: ${CB_RESET_TIMEOUT_MS:-10000}
+      OTEL_ENABLED: ${OTEL_ENABLED:-true}
+      OTEL_SERVICE_NAME: order-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318/v1/traces}
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-true}
+    volumes:
+      - order_data:/app/data
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      menu-service:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8002/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+    container_name: kantinkampus-notification-service
+    ports:
+      - "${NOTIFICATION_SERVICE_PORT:-8003}:8003"
+    environment:
+      PORT: 8003
+      DB_PATH: /app/data/notifications.db
+      AMQP_URL: ${AMQP_URL:-amqp://rabbitmq:5672}
+      ORDER_CREATED_QUEUE: ${ORDER_CREATED_QUEUE:-order.created}
+      AMQP_RECONNECT_DELAY_MS: ${AMQP_RECONNECT_DELAY_MS:-3000}
+      OTEL_ENABLED: ${OTEL_ENABLED:-true}
+      OTEL_SERVICE_NAME: notification-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318/v1/traces}
+    volumes:
+      - notification_data:/app/data
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8003/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  menu_data:
+  order_data:
+  notification_data:
