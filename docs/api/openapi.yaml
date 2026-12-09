@@ -1,0 +1,794 @@
+openapi: 3.0.3
+info:
+  title: KantinKampus API
+  version: 1.0.0
+  description: |
+    Kontrak REST API untuk sistem pemesanan makanan KantinKampus (Tugas Akhir TIK3181).
+    Mencakup Service A (`menu-service`), Service B (`order-service`), dan endpoint pembacaan Service C (`notification-service`).
+    Seluruh respons error mengikuti format Problem Details RFC 9457 (`application/problem+json`).
+servers:
+  - url: http://localhost:8001
+    description: Service A - menu-service
+  - url: http://localhost:8002
+    description: Service B - order-service
+  - url: http://localhost:8003
+    description: Service C - notification-service
+
+tags:
+  - name: Health
+    description: Endpoint pemeriksaan kesehatan service
+  - name: Auth
+    description: Autentikasi JWT (menu-service)
+  - name: Menus
+    description: Manajemen katalog menu (menu-service)
+  - name: Orders
+    description: Manajemen pesanan dan ketahanan B -> A (order-service)
+  - name: Notifications
+    description: Daftar notifikasi hasil konsumsi event order.created (notification-service)
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Memeriksa status kesehatan service
+      description: Mengembalikan status service dan koneksi database SQLite (serta snapshot circuit_breaker khusus order-service).
+      responses:
+        "200":
+          description: Service dalam kondisi sehat atau terpantau
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /login:
+    post:
+      tags:
+        - Auth
+      summary: Login untuk mendapatkan JWT HS256
+      description: Dijalankan pada Service A (`menu-service`, port `8001`). Mengembalikan token JWT dengan klaim `sub` dan `role`.
+      servers:
+        - url: http://localhost:8001
+      parameters:
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login berhasil
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Payload login tidak valid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Username atau password salah
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /menus:
+    get:
+      tags:
+        - Menus
+      summary: Mengambil daftar menu kantin
+      description: Dijalankan pada Service A (`menu-service`, port `8001`).
+      servers:
+        - url: http://localhost:8001
+      parameters:
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+      responses:
+        "200":
+          description: Daftar seluruh menu
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuListResponse"
+    post:
+      tags:
+        - Menus
+      summary: Menambah item menu baru (khusus admin)
+      description: Dijalankan pada Service A (`menu-service`, port `8001`). Wajib JWT dengan role `admin`.
+      servers:
+        - url: http://localhost:8001
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMenuRequest"
+      responses:
+        "201":
+          description: Menu berhasil ditambahkan
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuItem"
+        "400":
+          description: Validasi payload gagal
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Token Bearer tidak ada atau tidak valid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Role pengguna bukan admin
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /menus/{id}:
+    get:
+      tags:
+        - Menus
+      summary: Mengambil detail 1 item menu
+      description: Dijalankan pada Service A (`menu-service`, port `8001`). Dipanggil secara sinkron oleh `order-service`.
+      servers:
+        - url: http://localhost:8001
+      parameters:
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Detail item menu
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuItem"
+        "400":
+          description: Parameter id bukan integer positif
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Menu tidak ditemukan
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /orders:
+    post:
+      tags:
+        - Orders
+      summary: Membuat pesanan baru
+      description: |
+        Dijalankan pada Service B (`order-service`, port `8002`). Memvalidasi menu ke Service A via REST
+        dengan timeout, retry, circuit breaker, dan fallback, lalu menerbitkan event `order.created` ke RabbitMQ.
+      servers:
+        - url: http://localhost:8002
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+      responses:
+        "201":
+          description: Pesanan berhasil dibuat dengan verifikasi live dari menu-service
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+            X-Fallback-Used:
+              schema:
+                type: string
+                enum: ["false"]
+            X-Circuit-Breaker-State:
+              schema:
+                type: string
+                enum: ["CLOSED", "OPEN", "HALF_OPEN"]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "202":
+          description: Pesanan diterima dalam mode fallback saat menu-service tidak tersedia atau circuit breaker OPEN
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+            X-Fallback-Used:
+              schema:
+                type: string
+                enum: ["true"]
+            X-Circuit-Breaker-State:
+              schema:
+                type: string
+                enum: ["CLOSED", "OPEN", "HALF_OPEN"]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FallbackOrderResponse"
+        "400":
+          description: Validasi payload pesanan gagal
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Token tidak ada atau tidak valid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Role tidak diizinkan
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Menu tidak ditemukan di menu-service
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: Menu ditemukan namun sedang tidak tersedia (`available=false`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    get:
+      tags:
+        - Orders
+      summary: Mengambil daftar pesanan
+      description: Dijalankan pada Service B (`order-service`, port `8002`). Role `admin` melihat semua pesanan; role `user` hanya melihat pesanan miliknya.
+      servers:
+        - url: http://localhost:8002
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+      responses:
+        "200":
+          description: Daftar pesanan
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderListResponse"
+        "401":
+          description: Token tidak ada atau tidak valid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /orders/{id}:
+    get:
+      tags:
+        - Orders
+      summary: Mengambil detail 1 pesanan
+      description: Dijalankan pada Service B (`order-service`, port `8002`). Role `user` ditolak `403` bila mengakses pesanan milik user lain.
+      servers:
+        - url: http://localhost:8002
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Detail pesanan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "400":
+          description: Parameter id tidak valid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Token tidak ada atau tidak valid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Dilarang mengakses pesanan milik pengguna lain
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Pesanan tidak ditemukan
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /orders/{id}/status:
+    patch:
+      tags:
+        - Orders
+      summary: Mengubah status pesanan (khusus admin)
+      description: Dijalankan pada Service B (`order-service`, port `8002`). Wajib JWT dengan role `admin`.
+      servers:
+        - url: http://localhost:8002
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrderStatusRequest"
+      responses:
+        "200":
+          description: Status pesanan berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "400":
+          description: Parameter atau nilai status tidak valid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Token tidak ada atau tidak valid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Role pengguna bukan admin
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Pesanan tidak ditemukan
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /notifications:
+    get:
+      tags:
+        - Notifications
+      summary: Mengambil daftar notifikasi tersimpan
+      description: Dijalankan pada Service C (`notification-service`, port `8003`). Menampilkan hasil konsumsi event `order.created`.
+      servers:
+        - url: http://localhost:8003
+      parameters:
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+      responses:
+        "200":
+          description: Daftar notifikasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationListResponse"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    CorrelationIdHeader:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      description: ID korelasi opsional untuk melacak permintaan lintas service dan log JSON.
+      schema:
+        type: string
+        example: demo-corr-001
+
+  headers:
+    CorrelationId:
+      description: Correlation ID yang dipakai pada pemrosesan permintaan.
+      schema:
+        type: string
+
+  schemas:
+    ProblemDetails:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://kantinkampus.local/errors/forbidden
+        title:
+          type: string
+          example: Forbidden
+        status:
+          type: integer
+          example: 403
+        detail:
+          type: string
+          example: Role 'user' tidak memiliki izin untuk mengakses endpoint ini.
+        instance:
+          type: string
+          example: /menus
+        correlation_id:
+          type: string
+          example: demo-corr-001
+
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: user1
+        password:
+          type: string
+          format: password
+          example: pass123
+
+    LoginResponse:
+      type: object
+      required:
+        - access_token
+        - token_type
+        - expires_in
+        - user
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          enum: ["Bearer"]
+        expires_in:
+          type: integer
+          example: 3600
+        user:
+          type: object
+          required:
+            - username
+            - role
+          properties:
+            username:
+              type: string
+              example: user1
+            role:
+              type: string
+              enum: ["user", "admin"]
+
+    MenuItem:
+      type: object
+      required:
+        - id
+        - name
+        - price
+        - available
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Nasi Goreng Kampus
+        price:
+          type: integer
+          example: 15000
+        available:
+          type: boolean
+          example: true
+
+    MenuListResponse:
+      type: object
+      required:
+        - data
+        - total
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/MenuItem"
+        total:
+          type: integer
+          example: 5
+
+    CreateMenuRequest:
+      type: object
+      required:
+        - name
+        - price
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          example: Bakso Urat Kampus
+        price:
+          type: integer
+          minimum: 1
+          example: 17000
+        available:
+          type: boolean
+          default: true
+
+    Order:
+      type: object
+      required:
+        - id
+        - user_id
+        - menu_id
+        - menu_name
+        - quantity
+        - unit_price
+        - total_price
+        - notes
+        - status
+        - menu_source
+        - degraded
+        - correlation_id
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          example: 1
+        user_id:
+          type: string
+          example: user1
+        menu_id:
+          type: integer
+          example: 1
+        menu_name:
+          type: string
+          example: Nasi Goreng Kampus
+        quantity:
+          type: integer
+          example: 2
+        unit_price:
+          type: integer
+          example: 15000
+        total_price:
+          type: integer
+          example: 30000
+        notes:
+          type: string
+          nullable: true
+          example: Tidak pedas
+        status:
+          type: string
+          enum:
+            - PENDING_VERIFICATION
+            - CREATED
+            - PREPARING
+            - READY
+            - COMPLETED
+            - CANCELLED
+        menu_source:
+          type: string
+          enum: ["live", "fallback"]
+        degraded:
+          type: boolean
+          example: false
+        correlation_id:
+          type: string
+          example: demo-corr-001
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateOrderRequest:
+      type: object
+      required:
+        - menu_id
+        - quantity
+      properties:
+        menu_id:
+          type: integer
+          minimum: 1
+          example: 1
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+          example: 2
+        notes:
+          type: string
+          maxLength: 255
+          nullable: true
+          example: Tidak pedas
+
+    OrderResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Order"
+
+    FallbackOrderResponse:
+      type: object
+      required:
+        - data
+        - fallback_reason
+      properties:
+        data:
+          $ref: "#/components/schemas/Order"
+        fallback_reason:
+          type: string
+          example: circuit_breaker_open
+
+    OrderListResponse:
+      type: object
+      required:
+        - data
+        - total
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+        total:
+          type: integer
+          example: 1
+
+    UpdateOrderStatusRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - PENDING_VERIFICATION
+            - CREATED
+            - PREPARING
+            - READY
+            - COMPLETED
+            - CANCELLED
+
+    Notification:
+      type: object
+      required:
+        - id
+        - order_id
+        - user_id
+        - message
+        - correlation_id
+        - created_at
+      properties:
+        id:
+          type: integer
+          example: 1
+        order_id:
+          type: integer
+          example: 1
+        user_id:
+          type: string
+          example: user1
+        message:
+          type: string
+          example: Pesanan #1 untuk Nasi Goreng Kampus (x2) diterima.
+        correlation_id:
+          type: string
+          example: demo-corr-001
+        created_at:
+          type: string
+          format: date-time
+
+    NotificationListResponse:
+      type: object
+      required:
+        - data
+        - total
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notification"
+        total:
+          type: integer
+          example: 1
+
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - service
+        - database
+        - timestamp
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: menu-service
+        database:
+          type: string
+          example: up
+        timestamp:
+          type: string
+          format: date-time
+        circuit_breaker:
+          type: object
+          description: Khusus pada order-service
+          properties:
+            state:
+              type: string
+              enum: ["CLOSED", "OPEN", "HALF_OPEN"]
+            failureCount:
+              type: integer
+            failureThreshold:
+              type: integer
+            resetTimeoutMs:
+              type: integer
+            openedAt:
+              type: integer
+              nullable: true
